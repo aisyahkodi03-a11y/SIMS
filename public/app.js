@@ -64,6 +64,20 @@ function rows(data, label) {
     `<g transform="translate(0 ${i * 36})"><text x="0" y="12">${esc(d.name)}</text><rect class="${d.cls || 'bar'}" x="0" y="18" width="${(d.value / max) * 350}" height="12" rx="3"/><text x="${(d.value / max) * 350 + 8}" y="28">${esc(d.value)}</text></g>`).join('')}</svg>`;
 }
 
+// Donut chart: share of products by stock status
+function donut(data) {
+  const total = data.reduce((t, d) => t + d.value, 0) || 1;
+  let start = 0;
+  const parts = data.map((d) => {
+    const pct = (d.value / total) * 100;
+    const c = d.value ? `<circle class="ring ${d.cls}" cx="60" cy="60" r="45" pathLength="100" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${-start}" transform="rotate(-90 60 60)"><title>${esc(d.name)}: ${d.value}</title></circle>` : '';
+    start += pct;
+    return c;
+  }).join('');
+  const legend = data.map((d, i) => `<rect class="${d.cls}" x="140" y="${30 + i * 24}" width="12" height="12" rx="2"/><text x="160" y="${41 + i * 24}">${esc(d.name)}: ${d.value}</text>`).join('');
+  return `<svg viewBox="0 0 300 120" role="img" aria-label="Products by stock status">${parts}<text class="big" x="60" y="66" text-anchor="middle">${Math.round(((data[0]?.value || 0) / total) * 100)}%</text><text x="60" y="82" text-anchor="middle">OK</text>${legend}</svg>`;
+}
+
 const pages = {
   async dashboard() {
     const d = await api('dashboard');
@@ -76,7 +90,7 @@ const pages = {
       <div class="charts">
         <div class="card"><h2>Sales, last 14 days</h2>${columns(d.sales14)}</div>
         <div class="card"><h2>Top 5 products (units sold, 30 days)</h2>${rows(d.top.map((t) => ({ name: t.name, value: t.units })), 'Top selling products')}</div>
-        <div class="card"><h2>Stock status (number of products)</h2>${rows(d.statusCount.map((s) => ({ name: { OK: 'OK', Low: 'Low stock', Over: 'Overstock' }[s.status], value: s.count, cls: 'bar' + s.status })), 'Products by stock status')}</div>
+        <div class="card"><h2>Stock status (number of products)</h2>${donut(d.statusCount.map((s) => ({ name: { OK: 'OK', Low: 'Low stock', Over: 'Overstock' }[s.status], value: s.count, cls: 'bar' + s.status })))}</div>
       </div>
       <h2>Understock and overstock alerts</h2>
       ${table([['sku', 'Code'], ['name', 'Product'], ['quantity', 'Qty'], ['min_level', 'Min'], ['max_level', 'Max'], ['status', 'Status']], d.alerts)}
