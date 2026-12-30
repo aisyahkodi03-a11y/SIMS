@@ -34,10 +34,22 @@ function onSubmit(form, fn) {
   });
 }
 
+// Own simple product drawings, picked by a word in the product name
+const PICS = [
+  [/rice|beras/i, '<path d="M14 14h20l4 28H10z" fill="#e9d8ae"/><path d="M16 6h16l-2 8H18z" fill="#c9ad6e"/><rect x="15" y="23" width="18" height="12" rx="2" fill="#2f7d5b"/><g fill="#fff"><ellipse cx="21" cy="29" rx="1.6" ry="3"/><ellipse cx="27" cy="29" rx="1.6" ry="3"/></g>'],
+  [/oil|minyak/i, '<rect x="20" y="3" width="8" height="6" rx="1" fill="#b3261e"/><path d="M19 9h10l5 9v24a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V18z" fill="#f2b632"/><rect x="14" y="24" width="20" height="11" fill="#fff"/><path d="M24 25c4 5 3 9 0 9s-4-4 0-9z" fill="#d99a12"/>'],
+  [/sugar|gula/i, '<path d="M13 10h22l2 34H11z" fill="#dbe9f6"/><path d="M13 10l3-5h16l3 5z" fill="#8fb4d9"/><g fill="#fff" stroke="#5b86b3"><rect x="16" y="26" width="9" height="9"/><rect x="25" y="26" width="9" height="9"/><rect x="20" y="17" width="9" height="9"/></g>'],
+  [/water|air mineral/i, '<rect x="20" y="3" width="8" height="5" rx="1" fill="#1d6fb8"/><path d="M19 8h10l3 9v25a3 3 0 0 1-3 3H19a3 3 0 0 1-3-3V17z" fill="#a9d8f5"/><rect x="16" y="23" width="16" height="10" fill="#1d6fb8"/><path d="M20 36v6M28 36v6" stroke="#fff" stroke-width="2"/>'],
+  [/coffee|kopi/i, '<rect x="13" y="6" width="22" height="7" rx="2" fill="#b3261e"/><rect x="11" y="13" width="26" height="31" rx="5" fill="#6b4226"/><rect x="11" y="21" width="26" height="15" fill="#f1e3c8"/><ellipse cx="24" cy="28.5" rx="4" ry="6" fill="#6b4226"/><path d="M24 23c-3 4 3 7 0 11" stroke="#f1e3c8" fill="none"/>'],
+  [/notebook|buku/i, '<rect x="12" y="5" width="26" height="38" rx="3" fill="#3f6fb5"/><rect x="18" y="12" width="15" height="9" rx="1" fill="#fff"/><g stroke="#cfd6de" stroke-width="3"><path d="M9 12h7M9 21h7M9 30h7M9 39h7"/></g>'],
+];
+const BOX = '<path d="M8 16l16-8 16 8v18l-16 8-16-8z" fill="#cdb592"/><path d="M8 16l16 8 16-8M24 24v18" stroke="#8a7250" fill="none" stroke-width="2"/>';
+const pic = (name) => `<svg class="pic" viewBox="0 0 48 48" aria-hidden="true">${(PICS.find(([re]) => re.test(name)) || [0, BOX])[1]}</svg>`;
+
 function table(cols, rows, actions) {
   if (!rows.length) return '<div class="card"><span>No records yet.</span></div>';
   return `<div class="table"><table><thead><tr>${cols.map((c) => `<th>${c[1]}</th>`).join('')}${actions ? '<th></th>' : ''}</tr></thead><tbody>${rows.map((r, i) =>
-    `<tr>${cols.map(([k, , f]) => `<td class="${k === 'status' ? esc(r[k]) : ''}">${esc(f ? f(r[k]) : r[k])}</td>`).join('')}${actions ? `<td>${actions.map((a) => `<button type="button" class="ghost" data-i="${i}" data-a="${a}">${a}</button>`).join('')}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    `<tr>${cols.map(([k, , f]) => k === 'pic' ? `<td>${pic(r.name)}</td>` : `<td class="${k === 'status' ? esc(r[k]) : ''}">${esc(f ? f(r[k]) : r[k])}</td>`).join('')}${actions ? `<td>${actions.map((a) => `<button type="button" class="ghost" data-i="${i}" data-a="${a}">${a}</button>`).join('')}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 
 const field = (name, label, attrs = '', value = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
@@ -92,6 +104,8 @@ const pages = {
         <div class="card"><h2>Top 5 products (units sold, 30 days)</h2>${rows(d.top.map((t) => ({ name: t.name, value: t.units })), 'Top selling products')}</div>
         <div class="card"><h2>Stock status (number of products)</h2>${donut(d.statusCount.map((s) => ({ name: { OK: 'OK', Low: 'Low stock', Over: 'Overstock' }[s.status], value: s.count, cls: 'bar' + s.status })))}</div>
       </div>
+      <h2>Top selling items</h2>
+      <div class="items">${d.top.map((t) => `<div class="card">${pic(t.name)}<span>${esc(t.name)}</span><b>${esc(t.units)}</b><span>units</span></div>`).join('') || '<span>No sales yet.</span>'}</div>
       <h2>Understock and overstock alerts</h2>
       ${table([['sku', 'Code'], ['name', 'Product'], ['quantity', 'Qty'], ['min_level', 'Min'], ['max_level', 'Max'], ['status', 'Status']], d.alerts)}
       <h2>Recent stock movements</h2>${table(MOVE_COLS, d.recent)}`;
@@ -117,7 +131,7 @@ const pages = {
     const draw = (q = '') => {
       const rows = list.filter((x) => `${x.sku} ${x.name} ${x.category}`.toLowerCase().includes(q.toLowerCase()));
       const box = document.getElementById('list');
-      box.innerHTML = table([['sku', 'Code'], ['name', 'Name'], ['category', 'Category'], ['supplier', 'Supplier'], ['quantity', 'Qty'], ['cost', 'Cost', rm], ['price', 'Price', rm], ['status', 'Status']], rows, owner() && ['Edit', 'Archive']);
+      box.innerHTML = table([['pic', ''], ['sku', 'Code'], ['name', 'Name'], ['category', 'Category'], ['supplier', 'Supplier'], ['quantity', 'Qty'], ['cost', 'Cost', rm], ['price', 'Price', rm], ['status', 'Status']], rows, owner() && ['Edit', 'Archive']);
       box.onclick = (e) => act(e, rows, 'products', (row) => pages.products(row));
     };
     draw();
