@@ -45,6 +45,25 @@ const options = (list, selected) => list.map(([v, l]) => `<option value="${esc(v
 
 const MOVE_COLS = [['date', 'Date'], ['sku', 'Code'], ['name', 'Product'], ['type', 'Type'], ['quantity', 'Qty'], ['username', 'By'], ['note', 'Note']];
 
+// Charts are drawn as SVG (no library needed)
+function columns(data) {
+  const max = Math.max(...data.map((d) => d.sales), 1);
+  const bars = data.map((d, i) => {
+    const h = d.sales ? Math.max((d.sales / max) * 110, 2) : 0;
+    const x = 4 + i * 28;
+    return `<g><title>${esc(d.day)}: ${rm(d.sales)}</title><rect x="${x}" y="10" width="26" height="125" fill="transparent"/>
+      <rect class="bar" x="${x + 3}" y="${135 - h}" width="20" height="${h}" rx="3"/>
+      ${i % 2 ? `<text x="${x + 13}" y="150" text-anchor="middle">${esc(d.day.slice(8))}/${esc(d.day.slice(5, 7))}</text>` : ''}</g>`;
+  }).join('');
+  return `<svg viewBox="0 0 400 156" role="img" aria-label="Daily sales for the last 14 days"><text x="4" y="12">Highest: ${rm(Math.max(...data.map((d) => d.sales)))}</text>${bars}<line x1="0" x2="400" y1="135" y2="135"/></svg>`;
+}
+function rows(data, label) {
+  if (!data.length) return '<span>No records yet.</span>';
+  const max = Math.max(...data.map((d) => d.value), 1);
+  return `<svg viewBox="0 0 400 ${data.length * 36}" role="img" aria-label="${label}">${data.map((d, i) =>
+    `<g transform="translate(0 ${i * 36})"><text x="0" y="12">${esc(d.name)}</text><rect class="${d.cls || 'bar'}" x="0" y="18" width="${(d.value / max) * 350}" height="12" rx="3"/><text x="${(d.value / max) * 350 + 8}" y="28">${esc(d.value)}</text></g>`).join('')}</svg>`;
+}
+
 const pages = {
   async dashboard() {
     const d = await api('dashboard');
@@ -53,6 +72,11 @@ const pages = {
         ${[['Products', d.totalProducts], ['Stock value (cost)', rm(d.stockValue)], ['Stock alerts', d.alerts.length],
            ['Stock in today', d.today.stock_in], ['Stock out today', d.today.stock_out], ['Sales today', rm(d.today.sales)]]
           .map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}
+      </div>
+      <div class="charts">
+        <div class="card"><h2>Sales, last 14 days</h2>${columns(d.sales14)}</div>
+        <div class="card"><h2>Top 5 products (units sold, 30 days)</h2>${rows(d.top.map((t) => ({ name: t.name, value: t.units })), 'Top selling products')}</div>
+        <div class="card"><h2>Stock status (number of products)</h2>${rows(d.statusCount.map((s) => ({ name: { OK: 'OK', Low: 'Low stock', Over: 'Overstock' }[s.status], value: s.count, cls: 'bar' + s.status })), 'Products by stock status')}</div>
       </div>
       <h2>Understock and overstock alerts</h2>
       ${table([['sku', 'Code'], ['name', 'Product'], ['quantity', 'Qty'], ['min_level', 'Min'], ['max_level', 'Max'], ['status', 'Status']], d.alerts)}

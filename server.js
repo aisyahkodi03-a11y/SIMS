@@ -148,6 +148,17 @@ const routes = [
       stockValue: list.reduce((t, p) => t + p.quantity * p.cost, 0),
       alerts: list.filter((p) => p.status !== 'OK'),
       today,
+      sales14: db.prepare(`
+        WITH RECURSIVE d(n) AS (SELECT 13 UNION ALL SELECT n-1 FROM d WHERE n>0)
+        SELECT date('now','${TZ}','-'||d.n||' days') AS day,
+          ROUND(COALESCE((SELECT SUM(quantity*unit_price) FROM movements
+            WHERE type='SALE' AND date(created_at,'${TZ}') = date('now','${TZ}','-'||d.n||' days')),0),2) AS sales
+        FROM d`).all(),
+      top: db.prepare(`
+        SELECT p.name, SUM(m.quantity) AS units FROM movements m JOIN products p ON p.id=m.product_id
+        WHERE m.type='SALE' AND p.active=1 AND date(m.created_at,'${TZ}') >= date('now','${TZ}','-29 days')
+        GROUP BY p.id ORDER BY units DESC, p.name LIMIT 5`).all(),
+      statusCount: ['OK', 'Low', 'Over'].map((s) => ({ status: s, count: list.filter((p) => p.status === s).length })),
       recent: movements(8),
     };
   }],

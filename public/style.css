@@ -35,3 +35,13 @@ td button { padding:4px 8px; margin-right:4px; }
 #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#17211e; color:#fff; padding:10px 16px; border-radius:8px; opacity:0; pointer-events:none; transition:opacity .2s; max-width:90vw; }
 #toast.show { opacity:1; }
 #toast.bad { background:#b3261e; }
+
+.charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:10px; margin-top:12px; }
+.charts h2 { margin:0 0 10px; }
+.charts svg { width:100%; height:auto; }
+.charts text { font-size:13px; fill:#5c6b66; }
+.charts line { stroke:#dde3e0; }
+.bar, .barOK { fill:#14574a; }
+.barLow { fill:#b3261e; }
+.barOver { fill:#c77700; }
+.charts g:hover .bar { opacity:.75; }
